@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+data/
+reports/
+instance/
+backups/
+playwright/.auth/
+.auth/
+chrome-profile/
+profiles/
+*.har

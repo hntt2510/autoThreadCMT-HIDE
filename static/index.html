@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0a1020" />
+    <meta
+      name="description"
+      content="Bảng điều phối pipeline tương tác Threads theo hướng read-first và approval-assisted."
+    />
+    <title>Threads Control — Trung tâm điều phối</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Bỏ qua tới nội dung</a>
+
+    <div class="app-shell">
+      <header class="app-header">
+        <div class="topbar">
+          <div class="brand-block">
+            <div class="brand-mark" aria-hidden="true">T</div>
+            <div class="brand-copy">
+              <div class="brand-title-row">
+                <h1>Threads Control</h1>
+                <span class="version-pill">v1.0</span>
+              </div>
+              <p>Trung tâm điều phối tương tác</p>
+            </div>
+          </div>
+
+          <div class="runtime-summary" id="runtime-summary" aria-live="polite">
+            <span class="pulse-dot is-idle" id="runtime-dot"></span>
+            <div>
+              <span class="runtime-label">Runtime</span>
+              <strong id="runtime-text">Đang kiểm tra</strong>
+            </div>
+          </div>
+
+          <div class="header-actions">
+            <button class="btn btn-quiet profile-button" id="profile-button" type="button">
+              <span class="button-icon" data-icon="shield"></span>
+              <span>Phân quyền profiles</span>
+              <span class="count-badge" id="profile-count">0</span>
+            </button>
+            <span class="action-divider" aria-hidden="true"></span>
+            <button class="btn btn-danger-ghost" id="clear-config-button" type="button" aria-label="Xóa config" title="Xóa config">
+              <span class="button-icon" data-icon="trash"></span>
+              <span class="wide-label">Xóa config</span>
+            </button>
+            <button class="btn btn-quiet" id="edit-selected-button" type="button" aria-label="Chỉnh sửa pipeline đã chọn" title="Chỉnh sửa">
+              <span class="button-icon" data-icon="edit"></span>
+              <span class="wide-label">Chỉnh sửa</span>
+            </button>
+            <button class="btn btn-primary" id="run-selected-button" type="button">
+              <span class="button-icon" data-icon="play"></span>
+              <span>Chạy đã chọn</span>
+            </button>
+            <button class="btn btn-primary-ghost" id="run-all-button" type="button" aria-label="Chạy tất cả pipeline" title="Chạy tất cả">
+              <span class="button-icon" data-icon="zap"></span>
+              <span class="wide-label">Chạy tất cả</span>
+            </button>
+            <button class="btn btn-stop" id="stop-all-button" type="button" aria-label="Dừng tất cả pipeline" title="Dừng tất cả">
+              <span class="button-icon" data-icon="square"></span>
+              <span class="wide-label">Dừng tất cả</span>
+            </button>
+          </div>
+        </div>
+
+        <nav class="tabs" aria-label="Khu vực chính" role="tablist">
+          <button class="tab-button" data-tab="guide" type="button" role="tab" aria-selected="false">
+            <span class="button-icon" data-icon="book"></span>Hướng dẫn
+          </button>
+          <button class="tab-button is-active" data-tab="interface" type="button" role="tab" aria-selected="true">
+            <span class="button-icon" data-icon="layout"></span>Giao diện
+          </button>
+          <button class="tab-button" data-tab="flow" type="button" role="tab" aria-selected="false">
+            <span class="button-icon" data-icon="activity"></span>Luồng thao tác
+          </button>
+          <button class="tab-button" data-tab="settings" type="button" role="tab" aria-selected="false">
+            <span class="button-icon" data-icon="settings"></span>Cấu hình
+          </button>
+          <button class="tab-button" data-tab="package" type="button" role="tab" aria-selected="false">
+            <span class="button-icon" data-icon="package"></span>Package
+          </button>
+        </nav>
+      </header>
+
+      <main id="main-content" tabindex="-1">
+        <section class="tab-panel" id="panel-guide" data-panel="guide" role="tabpanel" hidden>
+          <div class="page-heading">
+            <div>
+              <span class="eyebrow">Bắt đầu an toàn</span>
+              <h2>Thiết lập trong 5 bước</h2>
+              <p>Ứng dụng chỉ dùng profile riêng được bạn cho phép và luôn yêu cầu duyệt với bài của người khác.</p>
+            </div>
+          </div>
+          <div class="guide-grid">
+            <article class="guide-card">
+              <span class="step-number">01</span>
+              <div class="guide-icon" data-icon="user-plus"></div>
+              <h3>Tạo profile riêng</h3>
+              <p>Thêm tên profile, username Threads dự kiến và bật profile trước khi sử dụng.</p>
+              <button class="text-button" data-open-profiles type="button">Mở quản lý profile <span aria-hidden="true">→</span></button>
+            </article>
+            <article class="guide-card">
+              <span class="step-number">02</span>
+              <div class="guide-icon" data-icon="log-in"></div>
+              <h3>Đăng nhập và xác minh</h3>
+              <p>Chrome mở bằng persistent profile. Bạn tự đăng nhập, xử lý OTP và xác nhận đúng account.</p>
+              <button class="text-button" data-open-profiles type="button">Phân quyền ngay <span aria-hidden="true">→</span></button>
+            </article>
+            <article class="guide-card">
+              <span class="step-number">03</span>
+              <div class="guide-icon" data-icon="git-branch"></div>
+              <h3>Tạo pipeline</h3>
+              <p>Chọn account, từ khóa, persona, mode, lịch chạy và số lượng mục tiêu cho từng dòng.</p>
+              <button class="text-button" data-create-pipeline type="button">Thêm pipeline <span aria-hidden="true">→</span></button>
+            </article>
+            <article class="guide-card">
+              <span class="step-number">04</span>
+              <div class="guide-icon" data-icon="check-circle"></div>
+              <h3>Duyệt nội dung</h3>
+              <p>Kiểm tra ngữ cảnh, draft, confidence và risk flags. Chưa duyệt thì ứng dụng không đăng.</p>
+              <button class="text-button" data-open-approvals type="button">Xem hàng chờ duyệt <span aria-hidden="true">→</span></button>
+            </article>
+            <article class="guide-card">
+              <span class="step-number">05</span>
+              <div class="guide-icon" data-icon="life-buoy"></div>
+              <h3>Xử lý sự cố</h3>
+              <p>Pause pipeline, xem log, xác minh lại session rồi Retry. Dùng Dừng tất cả khi cần.</p>
+              <button class="text-button" data-switch-tab="flow" type="button">Mở luồng thao tác <span aria-hidden="true">→</span></button>
+            </article>
+          </div>
+          <div class="safety-note">
+            <span class="safety-icon" data-icon="lock"></span>
+            <div>
+              <strong>Nguyên tắc bảo mật</strong>
+              <p>Không dùng Chrome profile chính, không xuất cookie/storage state, không ghi password, OTP hoặc token vào log.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel is-active" id="panel-interface" data-panel="interface" role="tabpanel">
+          <div class="workspace-bar">
+            <div class="workspace-title">
+              <span class="status-tag">LIVE</span>
+              <div>
+                <span class="eyebrow">Workspace / Pipeline</span>
+                <h2>Danh sách điều phối</h2>
+              </div>
+            </div>
+            <div class="workspace-tools">
+              <label class="search-box" for="pipeline-search">
+                <span data-icon="search" aria-hidden="true"></span>
+                <input id="pipeline-search" type="search" placeholder="Tìm tài khoản, từ khóa…" autocomplete="off" />
+              </label>
+              <label class="select-control compact" for="status-filter">
+                <span class="sr-only">Lọc theo trạng thái</span>
+                <select id="status-filter">
+                  <option value="">Tất cả trạng thái</option>
+                  <option value="draft">Chưa chạy</option>
+                  <option value="ready">Sẵn sàng</option>
+                  <option value="running">Đang chạy</option>
+                  <option value="paused">Tạm dừng</option>
+                  <option value="waiting_approval">Chờ duyệt</option>
+                  <option value="success">Thành công</option>
+                  <option value="partial_success">Thành công một phần</option>
+                  <option value="failed">Thất bại</option>
+                  <option value="stopped">Đã dừng</option>
+                </select>
+              </label>
+              <button class="btn btn-quiet" id="open-approvals-button" type="button">
+                <span class="button-icon" data-icon="inbox"></span>
+                Chờ duyệt
+                <span class="count-badge is-warning" id="approval-count">0</span>
+              </button>
+              <button class="btn btn-primary" id="create-pipeline-button" type="button">
+                <span class="button-icon" data-icon="plus"></span>Thêm bản ghi
+              </button>
+            </div>
+          </div>
+
+          <div class="bulk-bar" id="bulk-bar" hidden>
+            <div><strong id="selected-count">0</strong> pipeline đã chọn</div>
+            <div class="bulk-actions">
+              <button class="btn btn-small btn-primary" data-bulk-action="run" type="button"><span data-icon="play"></span>Chạy</button>
+              <button class="btn btn-small btn-quiet" data-bulk-action="clear" type="button">Bỏ chọn</button>
+            </div>
+          </div>
+
+          <div class="table-card">
+            <div class="table-meta">
+              <div class="table-meta-copy">
+                <span class="tiny-label">PIPELINES</span>
+                <span id="pipeline-meta">Đang tải dữ liệu…</span>
+              </div>
+              <button class="icon-button" id="refresh-button" type="button" title="Làm mới dữ liệu" aria-label="Làm mới dữ liệu">
+                <span data-icon="refresh-cw"></span>
+              </button>
+            </div>
+            <div class="table-scroll">
+              <table class="pipeline-table">
+                <thead>
+                  <tr>
+                    <th class="check-column">
+                      <label class="custom-check" title="Chọn tất cả pipeline đang hiển thị">
+                        <input id="select-all" type="checkbox" />
+                        <span></span>
+                        <span class="sr-only">Chọn tất cả</span>
+                      </label>
+                    </th>
+                    <th>Tài khoản chạy</th>
+                    <th>Từ khóa</th>
+                    <th>Nội dung / draft</th>
+                    <th>Thời gian</th>
+                    <th class="number-column">Số lượt<br />bình luận</th>
+                    <th>Trạng thái</th>
+                    <th class="action-column">Hành động</th>
+                  </tr>
+                </thead>
+                <tbody id="pipeline-tbody">
+                  <tr class="loading-row">
+                    <td colspan="8">
+                      <div class="loading-lines" aria-label="Đang tải pipeline">
+                        <span></span><span></span><span></span>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="empty-state" id="pipeline-empty" hidden>
+              <div class="empty-visual" data-icon="git-branch"></div>
+              <h3>Chưa có pipeline</h3>
+              <p>Tạo bản ghi đầu tiên để bắt đầu điều phối account Threads được phân quyền.</p>
+              <button class="btn btn-primary" data-create-pipeline type="button"><span data-icon="plus"></span>Thêm pipeline đầu tiên</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="panel-flow" data-panel="flow" role="tabpanel" hidden>
+          <div class="page-heading split-heading">
+            <div>
+              <span class="eyebrow">Quan sát theo thời gian thực</span>
+              <h2>Luồng thao tác</h2>
+              <p>Theo dõi account, bước hiện tại, keyword, quyết định AI và lượt retry của từng pipeline.</p>
+            </div>
+            <button class="btn btn-quiet" id="flow-refresh-button" type="button"><span data-icon="refresh-cw"></span>Làm mới</button>
+          </div>
+          <div class="stats-grid" id="runtime-stats">
+            <article class="stat-card"><span>Đang chạy</span><strong id="stat-running">0</strong><small>pipeline</small></article>
+            <article class="stat-card warning"><span>Chờ duyệt</span><strong id="stat-approval">0</strong><small>nội dung</small></article>
+            <article class="stat-card success"><span>Thành công</span><strong id="stat-success">0</strong><small>pipeline</small></article>
+            <article class="stat-card danger"><span>Cần xử lý</span><strong id="stat-failed">0</strong><small>pipeline</small></article>
+          </div>
+          <div class="flow-layout">
+            <div class="section-card">
+              <div class="section-card-header">
+                <div><span class="tiny-label">ACTIVE QUEUE</span><h3>Pipeline đang hoạt động</h3></div>
+                <span class="live-indicator"><i></i>Cập nhật trực tiếp</span>
+              </div>
+              <div class="flow-list" id="flow-list"></div>
+            </div>
+            <aside class="section-card policy-card">
+              <div class="section-card-header"><div><span class="tiny-label">POLICY GATE</span><h3>Nguyên tắc thực thi</h3></div></div>
+              <ul class="policy-list">
+                <li><span data-icon="eye"></span><div><strong>Read-first</strong><p>Đọc ngữ cảnh trước khi ra quyết định.</p></div></li>
+                <li><span data-icon="check-circle"></span><div><strong>Approval-assisted</strong><p>Bài người khác luôn đi qua hàng chờ duyệt.</p></div></li>
+                <li><span data-icon="shield"></span><div><strong>Profile isolation</strong><p>Mỗi account chỉ có một browser session tại một thời điểm.</p></div></li>
+                <li><span data-icon="file-text"></span><div><strong>Audit log</strong><p>Mọi action đều có trạng thái và log đã loại bí mật.</p></div></li>
+              </ul>
+            </aside>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="panel-settings" data-panel="settings" role="tabpanel" hidden>
+          <div class="page-heading split-heading">
+            <div>
+              <span class="eyebrow">Runtime &amp; policy</span>
+              <h2>Cấu hình hệ thống</h2>
+              <p>Thiết lập giới hạn chạy, khung giờ yên lặng và ngưỡng rủi ro. Profile mapping được quản lý riêng.</p>
+            </div>
+            <button class="btn btn-quiet" data-open-profiles type="button"><span data-icon="users"></span>Quản lý profile</button>
+          </div>
+          <form id="settings-form" class="settings-layout">
+            <section class="settings-card">
+              <div class="settings-card-heading"><span class="settings-card-icon" data-icon="cpu"></span><div><h3>Điều phối runtime</h3><p>Giới hạn tài nguyên và chính sách retry.</p></div></div>
+              <div class="form-grid two-columns">
+                <label class="field"><span>Pipeline chạy đồng thời</span><input name="concurrency_limit" type="number" min="1" max="20" value="2" /></label>
+                <label class="field"><span>Số lần retry tối đa</span><input name="retry_limit" type="number" min="0" max="10" value="3" /></label>
+                <label class="field"><span>Timeout mỗi bước (giây)</span><input name="step_timeout_seconds" type="number" min="10" max="3600" value="120" /></label>
+                <label class="field"><span>Rate budget / giờ</span><input name="daily_rate_budget" type="number" min="1" max="10000" value="30" /></label>
+              </div>
+            </section>
+            <section class="settings-card">
+              <div class="settings-card-heading"><span class="settings-card-icon" data-icon="shield"></span><div><h3>Approval policy</h3><p>Giới hạn tự động hóa và chuyển manual review.</p></div></div>
+              <div class="form-grid two-columns">
+                <label class="field"><span>Ngưỡng rủi ro</span><input name="risk_threshold" type="number" min="0" max="1" step="0.01" value="0.35" /></label>
+                <label class="field"><span>Confidence tự động tối thiểu</span><input name="auto_action_confidence" type="number" min="0" max="1" step="0.01" value="0.95" /></label>
+                <label class="field span-two"><span>Domain được phép (mỗi dòng một domain)</span><textarea name="allowed_domains" rows="4" placeholder="example.com"></textarea></label>
+                <label class="toggle-field span-two"><span><strong>Luôn duyệt bài của người khác</strong><small>Policy bắt buộc; không publish trước khi người dùng bấm Approve.</small></span><input name="require_external_approval" type="checkbox" checked disabled /><i></i></label>
+                <label class="field span-two"><span>AI provider</span><select name="ai_provider"><option value="rules">rules — local structured fallback</option><option value="openai">openai — Responses API</option></select><small>OpenAI chỉ hoạt động khi process có OPENAI_API_KEY.</small></label>
+                <label class="toggle-field span-two"><span><strong>Cho phép auto-write bài chính chủ</strong><small>Mặc định tắt; chỉ action qua ownership + risk + grounding gate.</small></span><input name="enable_own_post_writes" type="checkbox" /><i></i></label>
+              </div>
+            </section>
+            <section class="settings-card">
+              <div class="settings-card-heading"><span class="settings-card-icon" data-icon="moon"></span><div><h3>Quiet hours</h3><p>Tạm ngưng khởi tạo action mới trong khung giờ này.</p></div></div>
+              <div class="form-grid two-columns">
+                <label class="field"><span>Bắt đầu</span><input name="quiet_hours_start" type="time" value="23:00" /></label>
+                <label class="field"><span>Kết thúc</span><input name="quiet_hours_end" type="time" value="07:00" /></label>
+                <label class="field span-two"><span>Múi giờ</span><select name="timezone"><option value="Asia/Bangkok">Asia/Bangkok (UTC+7)</option><option value="UTC">UTC</option></select></label>
+              </div>
+            </section>
+            <div class="settings-submit">
+              <span id="settings-save-note">Thay đổi chỉ áp dụng sau khi lưu.</span>
+              <button class="btn btn-primary" type="submit"><span data-icon="save"></span>Lưu cấu hình</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="tab-panel" id="panel-package" data-panel="package" role="tabpanel" hidden>
+          <div class="page-heading">
+            <div>
+              <span class="eyebrow">Backup &amp; portability</span>
+              <h2>Quản lý package</h2>
+              <p>Xuất hoặc nhập cấu hình pipeline. Package không bao gồm cookie, token, OTP hay dữ liệu trình duyệt.</p>
+            </div>
+          </div>
+          <div class="package-grid">
+            <article class="package-card featured">
+              <div class="package-icon" data-icon="download"></div>
+              <span class="tiny-label">EXPORT</span>
+              <h3>Sao lưu cấu hình</h3>
+              <p>Tạo file JSON chứa pipeline, settings và profile mapping an toàn. Không xuất session.</p>
+              <ul><li>Versioned config</li><li>Secret redaction</li><li>Portable JSON</li></ul>
+              <button class="btn btn-primary" id="export-package-button" type="button"><span data-icon="download"></span>Xuất package</button>
+            </article>
+            <article class="package-card">
+              <div class="package-icon" data-icon="upload"></div>
+              <span class="tiny-label">IMPORT</span>
+              <h3>Khôi phục cấu hình</h3>
+              <p>Kiểm tra phiên bản và nội dung package trước khi nhập vào hệ thống hiện tại.</p>
+              <div class="drop-zone" id="package-drop-zone" tabindex="0" role="button" aria-label="Chọn file package JSON">
+                <span data-icon="file-json"></span>
+                <strong>Thả file JSON vào đây</strong>
+                <span>hoặc bấm để chọn file</span>
+              </div>
+              <input id="package-file-input" type="file" accept="application/json,.json" hidden />
+              <button class="btn btn-quiet full-width" id="import-package-button" type="button" disabled><span data-icon="upload"></span>Nhập package</button>
+              <p class="file-selection" id="package-file-name">Chưa chọn file</p>
+            </article>
+            <article class="package-card compact-card">
+              <div class="package-icon" data-icon="file-text"></div>
+              <span class="tiny-label">AUDIT</span>
+              <h3>Log an toàn</h3>
+              <p>Log hiển thị quyết định và kết quả đã được loại bỏ thông tin nhạy cảm.</p>
+              <button class="btn btn-quiet" id="open-all-logs-button" type="button"><span data-icon="terminal"></span>Mở live log</button>
+              <button class="btn btn-quiet" id="export-logs-button" type="button"><span data-icon="download"></span>Xuất log</button>
+            </article>
+            <article class="package-card compact-card version-card">
+              <div class="package-icon" data-icon="package"></div>
+              <span class="tiny-label">VERSION</span>
+              <h3>Schema package</h3>
+              <strong class="schema-version" id="schema-version">1.0</strong>
+              <p>Định dạng cấu hình tương thích với bản ứng dụng hiện tại.</p>
+              <button class="btn btn-quiet" id="backup-db-button" type="button"><span data-icon="download"></span>Backup SQLite</button>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <dialog class="modal" id="pipeline-modal" aria-labelledby="pipeline-modal-title">
+      <form id="pipeline-form" class="modal-card">
+        <div class="modal-header">
+          <div><span class="eyebrow" id="pipeline-modal-eyebrow">PIPELINE MỚI</span><h2 id="pipeline-modal-title">Thêm bản ghi</h2></div>
+          <button class="icon-button" data-close-dialog type="button" aria-label="Đóng"><span data-icon="x"></span></button>
+        </div>
+        <div class="modal-body">
+          <input name="pipeline_id" type="hidden" />
+          <div class="form-grid two-columns">
+            <label class="field"><span>Profile tài khoản <b>*</b></span><select name="account_profile" id="pipeline-profile-select" required><option value="">Chọn profile…</option></select></label>
+            <label class="field"><span>Username dự kiến <b>*</b></span><input name="expected_username" type="text" placeholder="username_threads" required /></label>
+                <label class="field span-two"><span>Từ khóa <b>*</b></span><input name="keywords" type="text" placeholder="fitness, chạy bộ, dinh dưỡng" required /><small>Phân tách nhiều từ khóa bằng dấu phẩy.</small></label>
+            <label class="field span-two"><span>Source URLs (tùy chọn)</span><textarea name="source_urls" rows="2" placeholder="https://www.threads.com/@account/post/...&#10;https://www.threads.com/activity"></textarea><small>Mỗi dòng một post/profile/activity URL công khai.</small></label>
+            <label class="field span-two"><span>Nội dung / template</span><textarea name="content_template" rows="4" placeholder="Mô tả hướng viết draft, không cần lặp một câu cho mọi bài."></textarea></label>
+            <label class="field"><span>Persona</span><input name="persona" type="text" placeholder="Thân thiện, có căn cứ" /></label>
+            <label class="field"><span>Số lượng mục tiêu</span><input name="target_count" type="number" min="1" max="1000" value="30" required /></label>
+            <label class="field"><span>Lịch chạy</span><input name="schedule" type="text" placeholder="Chạy ngay hoặc 09:00 hàng ngày" /></label>
+            <label class="field"><span>Chế độ</span><select name="mode" required><option value="DISCOVER_ONLY">DISCOVER_ONLY — Chỉ khám phá</option><option value="DRAFT_ONLY">DRAFT_ONLY — Chỉ tạo draft</option><option value="APPROVAL_ASSISTED" selected>APPROVAL_ASSISTED — Chờ duyệt</option><option value="OWN_POST_AUTOMATION">OWN_POST_AUTOMATION — Bài chính chủ</option></select></label>
+          </div>
+          <div class="form-safety-inline"><span data-icon="shield"></span><p><strong>Policy gate được áp dụng tự động.</strong> Nội dung trên bài của người khác luôn chuyển tới hàng chờ duyệt.</p></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-quiet" data-close-dialog type="button">Hủy</button>
+          <button class="btn btn-primary" id="pipeline-submit-button" type="submit"><span data-icon="save"></span>Lưu pipeline</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="modal modal-wide" id="profile-modal" aria-labelledby="profile-modal-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div><span class="eyebrow">PERSISTENT CHROME PROFILE</span><h2 id="profile-modal-title">Phân quyền profiles</h2><p>Chỉ dùng profile riêng tại ThreadsCommunityTool, không đọc Chrome profile chính.</p></div>
+          <button class="icon-button" data-close-dialog type="button" aria-label="Đóng"><span data-icon="x"></span></button>
+        </div>
+        <div class="modal-body profile-modal-body">
+          <form id="profile-form" class="profile-create-card">
+            <div class="profile-create-title"><span data-icon="plus"></span><div><h3>Thêm profile</h3><p>Tạo mapping cho một account được phép.</p></div></div>
+            <label class="field"><span>Tên profile <b>*</b></span><input name="profile_name" type="text" placeholder="FITNESS" pattern="[A-Za-z0-9_-]+" required /><small>Chỉ dùng chữ không dấu, số, gạch ngang hoặc gạch dưới.</small></label>
+            <label class="field"><span>Username Threads dự kiến <b>*</b></span><input name="expected_username" type="text" placeholder="fitness_username" required /></label>
+            <label class="toggle-field"><span><strong>Kích hoạt profile</strong><small>Cho phép gán vào pipeline.</small></span><input name="enabled" type="checkbox" checked /><i></i></label>
+            <button class="btn btn-primary full-width" type="submit"><span data-icon="plus"></span>Thêm profile</button>
+          </form>
+          <section class="profile-list-section">
+            <div class="list-section-heading"><div><h3>Profile đã cấu hình</h3><p id="profile-list-note">Đang tải…</p></div><button class="icon-button" id="refresh-profiles-button" type="button" aria-label="Làm mới profiles"><span data-icon="refresh-cw"></span></button></div>
+            <div class="profile-list" id="profile-list"></div>
+          </section>
+        </div>
+        <div class="modal-footer profile-footer-note"><span data-icon="lock"></span>Ứng dụng không xuất cookie, storage state hoặc thông tin đăng nhập.</div>
+      </div>
+    </dialog>
+
+    <dialog class="drawer" id="log-drawer" aria-labelledby="log-drawer-title">
+      <div class="drawer-card">
+        <div class="drawer-header">
+          <div><span class="eyebrow">LIVE EXECUTION LOG</span><h2 id="log-drawer-title">Nhật ký thực thi</h2><p id="log-drawer-subtitle">Tất cả pipeline</p></div>
+          <button class="icon-button" data-close-dialog type="button" aria-label="Đóng"><span data-icon="x"></span></button>
+        </div>
+        <div class="log-toolbar">
+          <label class="search-box"><span data-icon="search"></span><input id="log-search" type="search" placeholder="Tìm step, URL, kết quả…" /></label>
+          <button class="icon-button" id="refresh-logs-button" type="button" aria-label="Làm mới log"><span data-icon="refresh-cw"></span></button>
+        </div>
+        <div class="log-stream" id="log-stream"></div>
+      </div>
+    </dialog>
+
+    <dialog class="drawer approval-drawer" id="approval-drawer" aria-labelledby="approval-drawer-title">
+      <div class="drawer-card">
+        <div class="drawer-header">
+          <div><span class="eyebrow">MANUAL REVIEW</span><h2 id="approval-drawer-title">Hàng chờ phê duyệt</h2><p>Kiểm tra ngữ cảnh và chỉnh draft trước khi quyết định.</p></div>
+          <button class="icon-button" data-close-dialog type="button" aria-label="Đóng"><span data-icon="x"></span></button>
+        </div>
+        <div class="approval-filter-bar">
+          <span><strong id="approval-drawer-count">0</strong> nội dung đang chờ</span>
+          <button class="btn btn-small btn-quiet" id="refresh-approvals-button" type="button"><span data-icon="refresh-cw"></span>Làm mới</button>
+        </div>
+        <div class="approval-list" id="approval-list"></div>
+      </div>
+    </dialog>
+
+    <dialog class="modal confirm-modal" id="confirm-dialog" aria-labelledby="confirm-title">
+      <div class="modal-card">
+        <div class="confirm-icon" id="confirm-icon"><span data-icon="alert-triangle"></span></div>
+        <h2 id="confirm-title">Xác nhận thao tác</h2>
+        <p id="confirm-message"></p>
+        <div class="confirm-actions">
+          <button class="btn btn-quiet" id="confirm-cancel" type="button">Hủy</button>
+          <button class="btn btn-danger" id="confirm-accept" type="button">Xác nhận</button>
+        </div>
+      </div>
+    </dialog>
+
+    <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="false"></div>
+  </body>
+</html>

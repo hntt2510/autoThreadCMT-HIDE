@@ -1,0 +1,46 @@
+THREADS CONTROL PANEL
+=====================
+
+Day la app dieu phoi pipeline doc lap, khong phai crawler va khong doc JSONL/XLSX cu.
+
+CAI DAT VA CHAY
+---------------
+cd D:\HOCTAP\latvat\crawlInsight\autoCMT
+uv sync
+uv run python main.py
+
+Mo http://127.0.0.1:8765
+
+PROFILE
+-------
+Vao "Phan quyen profiles", tao DECOR/FITNESS/HUB/NANG cung username Threads dung.
+Nhan Login, tu dang nhap + OTP, mo trang profile, sau do nhan Xac nhan trong app.
+
+Profile rieng nam tai:
+%LOCALAPPDATA%\ThreadsCommunityTool\profiles\<profile-name>
+
+Khong dung Default/Profile 1/Profile 2. Khong chia se/commit profile.
+App khong export cookie/storage_state va khong cho 2 pipeline dung cung profile cung luc.
+
+PIPELINE
+--------
+Tab Giao dien -> Them ban ghi -> chon profile, keyword/source URL, template, persona,
+so luong va mode -> Luu -> Chay.
+
+DISCOVER_ONLY: chi doc/lien ket candidate.
+DRAFT_ONLY: tao draft va dua vao approval.
+APPROVAL_ASSISTED: bai nguoi khac bat buoc approval; Approve chua dang, nut Dang da duyet moi publish.
+OWN_POST_AUTOMATION: chi action bai chinh chu qua policy gate; auto-write mac dinh tat.
+
+PAUSE / RESUME / LOG
+--------------------
+Moi dong co Pause, Resume, Stop, Retry, Log, Duyet, Nhan ban, Xoa.
+Dung tat ca la kill switch. Tab Luong thao tac hien live step va manual account confirmation.
+
+AI
+--
+Mac dinh rule-based structured output. Muon dung OpenAI, dat OPENAI_API_KEY trong environment,
+sau do chon ai_provider=openai tai tab Cau hinh. Key khong duoc luu DB/log.
+
+Xem README.md de co huong dan day du va xu ly loi.
+
